@@ -118,7 +118,7 @@
       for (const [, r] of s.vs || []) try { if (!equity(sp.cards, s.b, r, 10)) e.push(at + 'порожній ранж'); } catch (x) { e.push(at + x.message); }
       const m = math(sp, s);
       if (m.call < 0 || m.left < 0) e.push(at + 'ставки більші за стек');
-      if (p && (p.b || '') !== (s.b || '')) {
+      if (!sp.real && p && (p.b || '') !== (s.b || '')) {   // real: справжня роздача йде так, як зіграли, а не найкращою дією
         const q = math(sp, p), v = q.bets[sp.vill] || 0, a = p.o.filter(o => o.g === 2).map(o => o.a ?? 0);
         const ok = a.some(a => { const c = Math.max(a, v); return Math.abs(q.pot - q.mine - v + 2 * c - (s.base || 0)) < .15 && Math.abs(p.st - c - s.st) < .15; });
         if (!ok) e.push(at + 'банк або стек не сходиться з попереднім кроком');

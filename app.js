@@ -158,13 +158,13 @@ const street = st => ({ 0: 'Префлоп', 6: 'Флоп', 8: 'Тьорн', 10:
 function review(last) {
   const seen = spot.steps.map((st, i) => [st, st.o[picks[i]]]).filter(x => x[1]), bad = seen.filter(x => x[1].g < 2).sort((a, b) => a[1].g - b[1].g), clean = seen.length - bad.length;
   return `<section class="hand-review"><ol>${seen.map(([st, o]) => `<li class="g${o.g}"><b>${street(st)}: ${esc(o.t.toLowerCase())}</b><span>${o.g === 2 ? 'сильно' : 'краще ' + esc(st.o.find(x => x.g === 2).t.toLowerCase())}</span><p>${esc(o.c)}</p></li>`).join('')}</ol>
-    <p class="total">${bad.length ? `Сильних рішень: ${clean} з ${seen.length}.` : 'Усі вулиці зіграно сильно.'}</p>
+    <p class="total">${bad.length ? `Сильних рішень: ${clean} з ${seen.length}.` : 'Усі вулиці зіграно сильно.'}${spot.real ? ' Роздача йшла так, як ти зіграв за столом.' : ''}</p>
     ${sample && last ? '<button class="ghost" id="whole">Детальний розбір від Claude</button><p class="reply" id="wholeText" aria-live="polite" hidden></p>' : ''}</section>`;
 }
 async function wholeHand() {
   const out = $('wholeText'), b = $('whole'); b.hidden = true; out.hidden = false; out.textContent = 'Дивлюсь усю роздачу…';
-  const hist = spot.steps.map((st, i) => { const m = P.math(spot, st); return `${street(st)} ${st.b || ''}: ${st.line} Банк ${m.pot}, до колу ${m.call}. Учень: ${st.o[picks[i]]?.t || 'пропустив'}. За тренажером найкраще: ${st.o.filter(o => o.g === 2).map(o => o.t).join(' або ')}. Ранжі: ${JSON.stringify(st.vs || [])}`; }).join('\n');
-  try { out.textContent = (await sample(`${COACH}\nРозбери гру учня по кожній вулиці цієї роздачі: що добре, що ні, який сайз кращий і чому, що планувати наперед. До 200 слів, звичайним текстом без розмітки, кожна вулиця з нового рядка. Роздача на кожній вулиці йшла найкращою дією, навіть якщо учень вибрав інше. Закінчи одним правилом, яке варто запам'ятати.\n\n${spot.title}. Учень ${spot.hero} з ${spot.cards}, суперник ${spot.vill}: ${spot.who}.\n${hist}`, { tools: TOOLS, modelTier: 'complex', onText: ({ text }) => { out.textContent = text; } })).text; }
+  const hist = spot.steps.map((st, i) => { const m = P.math(spot, st); return `${street(st)} ${st.b || ''}: ${st.line} Банк ${m.pot}, до колу ${m.call}. Учень: ${st.o[picks[i]]?.t || 'пропустив'}.${st.o[st.played] ? ` За столом зіграв: ${st.o[st.played].t}.` : ''} За тренажером найкраще: ${st.o.filter(o => o.g === 2).map(o => o.t).join(' або ')}. Ранжі: ${JSON.stringify(st.vs || [])}`; }).join('\n');
+  try { out.textContent = (await sample(`${COACH}\nРозбери гру учня по кожній вулиці цієї роздачі: що добре, що ні, який сайз кращий і чому, що планувати наперед. До 200 слів, звичайним текстом без розмітки, кожна вулиця з нового рядка. ${spot.real ? 'Це справжня роздача учня: вона йшла так, як він зіграв за столом, а не найкращою дією. Його відповіді в тренажері можуть відрізнятися від гри за столом.' : 'Роздача на кожній вулиці йшла найкращою дією, навіть якщо учень вибрав інше.'} Закінчи одним правилом, яке варто запам'ятати.\n\n${spot.title}. Учень ${spot.hero} з ${spot.cards}, суперник ${spot.vill}: ${spot.who}.\n${hist}`, { tools: TOOLS, modelTier: 'complex', onText: ({ text }) => { out.textContent = text; } })).text; }
   catch (e) { out.textContent = e?.code === 'rate_limited' ? 'Ліміт запитів вичерпано, спробуй пізніше.' : 'Не вдалося отримати розбір. Спробуй ще раз.'; b.hidden = false; }
 }
 function equityBox(st) {
@@ -237,9 +237,9 @@ function topics() {
   const stat = t => { const k = stepsOf(t), l = k.map(x => S.log[x]).filter(Boolean); return [l.length, k.length, l.filter(x => x.g === 2).length]; };
   const a = stat(''), pr = Object.values(S.pre).reduce((s, x) => [s[0] + x.ok, s[1] + x.n], [0, 0]);
   $('topics').innerHTML = row('', 'Усе підряд', a[2], a[1], a[0] ? `сильних ${a[2]} з ${a[0]}` : count(a[1])) +
-    Object.entries(THEMES).map(([id, n]) => { const s = stat(id); return row(id, n, s[2], s[1], s[0] ? `сильних ${s[2]} з ${s[0]}` : count(s[1])); }).join('') +
+    Object.entries(THEMES).filter(([id]) => stepsOf(id).length).map(([id, n]) => { const s = stat(id); return row(id, n, s[2], s[1], s[0] ? `сильних ${s[2]} з ${s[0]}` : count(s[1])); }).join('') +
     row('pre', 'Відкриття префлоп', pr[0], pr[1], pr[1] ? `правильно ${pr[0]} з ${pr[1]}` : 'без кінця') +
-    (S.custom.length ? `<p class="note">Роздачі на твоє замовлення: ${S.custom.length}. Вони вже в темах.</p>` : '');
+    (S.custom.some(s => !s.real) ? `<p class="note">Роздачі на твоє замовлення: ${S.custom.filter(s => !s.real).length}. Вони вже в темах.</p>` : '');
   Feel.wire($('sheet')); Feel.wire(document.querySelector('header'));
   $('topics').querySelectorAll('.t').forEach(b => b.onclick = () => { sheet(false); if (b.dataset.t === 'pre') startPre(); else { theme = b.dataset.t; nextSpot(); } });
 }
@@ -287,7 +287,7 @@ const TOOLS = [{ name: 'equity', description: 'Точна еквіті руки 
 const COACH = 'Ти покерний тренер. Учень грає PokerStars Zoom 6-max, NL5, 100 bb, мета дійти до NL25. Пиши українською, просто й коротко, без тире й англіцизмів, коли є звичне слово. Чесно відділяй теорію від припущень про пул: статистики пулу в тебе немає. Не вигадуй частот солвера. Еквіті не вгадуй, а рахуй інструментом equity.';
 async function create(q, signal) {
   const ex = JSON.stringify(SPOTS[1]);
-  const base = `${COACH}\n\nСклади ОДНУ навчальну роздачу на запит учня: "${q}".\nФормат: лише JSON, точно як у прикладі: ${ex}\nПравила: theme одне з ${Object.keys(THEMES).join(', ')}. Позиції UTG, HJ, CO, BTN, SB, BB. Суми в bb, стек 100. st стек героя на початку вулиці, base банк до ставок цієї вулиці, bets усі ставки вулиці включно з героєм; на префлопі блайнди SB 0.5 і BB 1 додаються самі. o: 2-4 варіанти, g 2 найкраще, 1 прийнятно, 0 помилка, a скільки героя у вулиці після дії (для фолду немає, для чеку теж). Далі роздача йде найкращою дією: наступний base це весь банк після неї, st зменшується на вкладене. 1-4 кроки, карти не повторюються, борд продовжується. vs 1-2 ранжі суперника, реалістичні для його дій до цього моменту. trust: theory, pool або est. Обери іншу руку, ніж у прикладі, і спот, де справді є над чим думати. Перед відповіддю порахуй еквіті для кожного кроку і переконайся, що оцінки їй не суперечать.`;
+  const base = `${COACH}\n\nСклади ОДНУ навчальну роздачу на запит учня: "${q}".\nФормат: лише JSON, точно як у прикладі: ${ex}\nПравила: theme одне з ${Object.keys(THEMES).filter(t => t !== 'mine').join(', ')}. Позиції UTG, HJ, CO, BTN, SB, BB. Суми в bb, стек 100. st стек героя на початку вулиці, base банк до ставок цієї вулиці, bets усі ставки вулиці включно з героєм; на префлопі блайнди SB 0.5 і BB 1 додаються самі. o: 2-4 варіанти, g 2 найкраще, 1 прийнятно, 0 помилка, a скільки героя у вулиці після дії (для фолду немає, для чеку теж). Далі роздача йде найкращою дією: наступний base це весь банк після неї, st зменшується на вкладене. 1-4 кроки, карти не повторюються, борд продовжується. vs 1-2 ранжі суперника, реалістичні для його дій до цього моменту. trust: theory, pool або est. Обери іншу руку, ніж у прикладі, і спот, де справді є над чим думати. Перед відповіддю порахуй еквіті для кожного кроку і переконайся, що оцінки їй не суперечать.`;
   let ask = base;
   for (let i = 0; i < 2; i++) {
     const { text } = await sample(ask, { tools: TOOLS, modelTier: 'complex', signal });
@@ -375,9 +375,9 @@ if (self.claude?.use) {
     for (const d of snap.docs) {
       const v = d.data();
       if (d.id === 'progress') { for (const k in v.log || {}) if (!S.log[k] || S.log[k].t < v.log[k].t) S.log[k] = v.log[k]; for (const k in v.pre || {}) if (!S.pre[k] || S.pre[k].n < v.pre[k].n) S.pre[k] = v.pre[k]; }
-      else if (v.json) try { const s = JSON.parse(v.json); if (!P.validate(s).length && !S.custom.some(x => x.id === s.id)) S.custom.push(s); } catch {}
+      else if (v.json) try { const s = JSON.parse(v.json); if (P.validate(s).length) continue; const at = S.custom.findIndex(x => x.id === s.id); if (at < 0) S.custom.push(s); else if (S.custom[at] !== spot) S.custom[at] = s; } catch {}
     }
-    cloud = col; save();
+    cloud = col; save(); if ($('sheet').classList.contains('up')) topics();
   }).catch(() => {});
 } else {
   micSpeech();

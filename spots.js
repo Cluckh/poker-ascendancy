@@ -3,7 +3,7 @@
    o варіанти: t назва, g 2 найкраще / 1 прийнятно / 0 помилка, c коментар, a скільки героя у вулиці після дії
    th теорія · pool поправка на пул · trust: theory | pool | est · vs ранжі суперника [назва, ранж] */
 const REG = '99+,AJs+,A5s-A4s,KQs,AQo+', NIT = 'JJ+,AQs+,AKo', WIDE = '88+,ATs+,A5s-A2s,KTs+,QJs,JTs,T9s,AJo+,KQo';
-const THEMES = { vs3: 'Проти 3-бета', my3: 'Наш 3-бет', cbet: 'Сибет', late: 'Тьорн і рівер', blinds: 'Блайнди', fish: 'Проти фіша', head: 'Голова' };
+const THEMES = { mine: 'Мої роздачі', vs3: 'Проти 3-бета', my3: 'Наш 3-бет', cbet: 'Сибет', late: 'Тьорн і рівер', blinds: 'Блайнди', fish: 'Проти фіша', head: 'Голова' };
 const SPOTS = [
 { id: 'a9s-btn-bb', theme: 'vs3', title: 'A9s на батоні проти 3-бета', hero: 'BTN', vill: 'BB', cards: 'As9s', who: 'Пасивний регуляр, 3-бетить рідко',
   steps: [{ st: 100, bets: { BTN: 2.5, BB: 11 }, line: 'Ти відкрив 2,5. Великий блайнд 3-бетить до 11.', q: 'Твоє рішення?',
