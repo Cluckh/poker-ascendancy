@@ -31,7 +31,7 @@
     try {
       for (let q; (q = queue(s)).length;) {
         const part = q.slice(0, 100), v = await call(s.key, part);      // по 100: keepalive не пропускає понад 64 КБ
-        if (!v?.ok) { if (v?.err === 'key') { write({}); state = 'Код більше не діє. Створи новий у «Сталій».'; } else state = 'База не прийняла дані, спробую пізніше.'; break; }
+        if (!v?.ok) { if (v?.err === 'key') { write({}); Trainer.hands([]); state = 'Код більше не діє. Створи новий у «Сталій».'; } else state = 'База не прийняла дані, спробую пізніше.'; break; }
         s.last = part[part.length - 1].id; write(s); state = '';
       }
     } catch { state = 'Немає зв\'язку, надішлю пізніше.'; }
