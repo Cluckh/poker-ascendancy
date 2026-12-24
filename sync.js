@@ -1,17 +1,29 @@
 // Статистика → «Стала». Відповіді з журналу (localStorage 'poker-trainer' → events) їдуть у базу «Сталої».
-// Код підключення Андрій бере в «Сталій» (Журнал → Покерний тренажер) і вставляє тут раз. Код уміє лише додавати відповіді.
+// Код підключення Андрій бере в «Сталій» (Журнал → Покерний тренажер) і вставляє тут раз. Код уміє додавати відповіді й читати розібрані роздачі Андрія («Мої роздачі»): у цьому публічному сховищі їх немає.
 // Ключ нижче публічний, той самий, що й у коді «Сталої»: без коду підключення він нічого не дає.
 (() => {
   if (self.claude?.use) return;                          // сторінка в Claude не має доступу до бази
-  const API = 'https://auqvqwgmywrlnrqjgpht.supabase.co/rest/v1/rpc/trainer_push', PUB = 'sb_publishable_KQnzz5cbLPRjNGg3lmkntA_e-MGXtzL';
+  const API = 'https://auqvqwgmywrlnrqjgpht.supabase.co/rest/v1/rpc/', PUB = 'sb_publishable_KQnzz5cbLPRjNGg3lmkntA_e-MGXtzL';
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
   const write = s => { try { localStorage.setItem('poker-trainer-sync', JSON.stringify(s)); } catch {} };
   const queue = s => { const ev = read('poker-trainer').events || []; return ev.slice(ev.findIndex(e => e.id === s.last) + 1); };   // last: id останньої надісланої; зникла з журналу — шлемо все, база повтори відкидає
-  const call = async (key, events) => {
-    const r = await fetch(API, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', apikey: PUB }, body: JSON.stringify({ p_key: key, p_events: events }) });
+  const rpc = async (fn, body, keepalive) => {
+    const r = await fetch(API + fn, { method: 'POST', keepalive, headers: { 'content-type': 'application/json', apikey: PUB }, body: JSON.stringify(body) });
     return r.ok ? r.json() : null;
   };
-  let busy = false, state = '';
+  const call = (key, events) => rpc('trainer_push', { p_key: key, p_events: events }, true);
+  let busy = false, state = '', pulled = 0;
+
+  // розібрані роздачі з бази; відкликаний код прибирає їх із пристрою
+  async function pull() {
+    const s = read('poker-trainer-sync'); if (!s.key || !navigator.onLine || Date.now() - pulled < 6e5) return;
+    pulled = Date.now();
+    try {
+      const v = await rpc('trainer_hands', { p_key: s.key }, false);
+      if (!v?.ok && v?.err !== 'key') { pulled = 0; return; }
+      Trainer.hands(v.spots || []);
+    } catch { pulled = 0; }
+  }
 
   async function send() {
     const s = read('poker-trainer-sync'); if (!s.key || busy || !navigator.onLine) return;
@@ -31,7 +43,7 @@
     try {
       const v = await call(key, []);
       state = v?.ok ? '' : v ? 'База не знає цього коду. Створи новий у «Сталій».' : 'База не відповіла. Спробуй ще раз.';
-      if (v?.ok) { write({ key }); draw(); return send(); }
+      if (v?.ok) { write({ key }); draw(); pulled = 0; pull(); return send(); }
     } catch { state = 'Немає зв\'язку. Спробуй ще раз.'; }
     draw();
   }
@@ -45,8 +57,8 @@
     box.querySelector('.note').textContent = state || (s.key ? left ? `Чекають на відправку у «Сталу»: ${left}.` : 'Статистика йде у «Сталу».' : 'Код бери у «Сталій»: Журнал, Покерний тренажер.');
     if (!s.key) { box.querySelector('input').value = was; box.querySelector('form').onsubmit = e => { e.preventDefault(); pair(box.querySelector('input').value.trim()); }; }
   }
-  draw(); send();
+  draw(); send(); pull();
   document.getElementById('open').addEventListener('click', draw);
   setInterval(() => { const s = read('poker-trainer-sync'); if (!document.hidden && s.key && queue(s).length) send(); }, 15000);
-  document.addEventListener('visibilitychange', send); addEventListener('online', send);
+  document.addEventListener('visibilitychange', () => { send(); if (!document.hidden) pull(); }); addEventListener('online', () => { send(); pull(); });
 })();

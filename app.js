@@ -8,7 +8,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const GLYPH = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const TRUST = { theory: 'Міцна теорія, у ній я впевнений.', pool: 'Рішення тримається на припущенні про пул, не на виміряній статистиці.', est: 'Близький спот, це моя оцінка.' };
 const cardHtml = c => `<div class="card ${c[1]}">${c[0] === 'T' ? '10' : c[0]}<i>${GLYPH[c[1]]}</i></div>`;
-const split = s => (s || '').match(/../g) || [];
+const split = s => P.cards(s).map(P.name);   // лише справжні карти, нічого іншого в розмітку
 
 /* ---------- Збережене ---------- */
 let S = { log: {}, pre: {}, custom: [], events: [], set: {} };
@@ -398,6 +398,14 @@ const boot = d => {
 const hot = self.claude?.hot;
 hot?.snapshot?.(() => ({ mode, theme, spot: spot?.id, step, picked, picks, drill, want: $('want').value }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
+
+// «Мої роздачі» з бази «Сталої» (sync.js): список замінює попередній, роздача на столі лишається як була
+self.Trainer = { hands(list) {
+  const ok = list.filter(s => { try { return s.real && !P.validate(s).length; } catch { return false; } }).map(s => s.id === spot?.id ? spot : s);
+  S.custom = [...S.custom.filter(s => !s.real), ...ok]; save();
+  if (mode === 'home') menu();
+  if ($('sheet').classList.contains('up')) topics();
+} };
 
 if (self.claude?.use) {
   claude.use('sample').then(s => { sample = s; if (s && picked >= 0 && mode === 'spot') draw(false); });
