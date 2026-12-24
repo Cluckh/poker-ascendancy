@@ -98,7 +98,7 @@ function pick(i) {
   picked = i;
   const k = spot.id + ':' + step, g = spot.steps[step].o[i].g, l = S.log[k];
   S.log[k] = { g, t: Date.now(), n: (l?.n || 0) + 1 };
-  event({ kind: 'spot', spot: spot.id, step, theme: spot.theme, pos: spot.hero, choice: spot.steps[step].o[i].t, grade: g });
+  event({ kind: 'spot', spot: spot.id, step, theme: spot.theme, theme_name: THEMES[spot.theme], spot_name: spot.title, pos: spot.hero, choice: spot.steps[step].o[i].t, grade: g });
   save(); reveal(true);
 }
 function reveal(scroll) {
