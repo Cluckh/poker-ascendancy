@@ -27,21 +27,26 @@ const stepsOf = t => all().filter(s => !t || s.theme === t).flatMap(s => s.steps
 
 /* ---------- Стан гри ---------- */
 let picks = [];                       // вибір на кожній вулиці поточної роздачі
-let mode = 'spot', theme = '', spot, step = 0, picked = -1, drill = null, vsIdx = 0, combos = null, sample = null;
+let mode = 'home', theme = '', spot, step = 0, picked = -1, drill = null, vsIdx = 0, combos = null, sample = null;
 
-let stale = false;
+let stale = false;                    // вийшла нова версія, перезавантажимось між роздачами
+const fresh = go => { try { sessionStorage.setItem('go', go); } catch {} location.reload(); };
+const weak = s => s.steps.some((_, i) => S.log[s.id + ':' + i]?.g < 2);
+const pool = () => all().filter(s => !theme || (theme === '!' ? weak(s) : s.theme === theme));
 function nextSpot() {
-  if (stale) return location.reload();
-  const list = all().filter(s => (!theme || s.theme === theme) && (s !== spot || all().length === 1));
-  const rank = s => {                                   // спершу нові, далі помилки, далі давні
+  if (stale) return fresh('t' + theme);
+  let list = pool();
+  if (!list.length) return menu();                      // помилок більше немає
+  if (list.length > 1) list = list.filter(s => s !== spot);
+  const rank = s => {                                   // спершу нові, далі помилки, далі давні; рівні навмання
     const l = s.steps.map((_, i) => S.log[s.id + ':' + i]);
-    if (l.some(x => !x)) return 0;
+    if (l.some(x => !x)) return Math.random();
     const g = Math.min(...l.map(x => x.g)), age = (Date.now() - Math.min(...l.map(x => x.t))) / 864e5;
-    return 10 + g * 10 - Math.min(age, 9);
+    return 10 + g * 10 - Math.min(age, 9) + Math.random();
   };
-  play((list.length ? list : all()).map(s => [rank(s), s]).sort((a, b) => a[0] - b[0])[0][1]);
+  play(list.map(s => [rank(s), s]).sort((a, b) => a[0] - b[0])[0][1]);
 }
-function play(s, i = 0) { mode = 'spot'; spot = s; step = i; picked = -1; picks = []; drift(); draw(true); }
+function play(s, i = 0, was = []) { view('spot'); spot = s; step = i; picked = -1; picks = [...was]; drift(); draw(true); }
 
 /* ---------- Стіл ---------- */
 const SEAT = [[50, 95], [10, 69], [10, 28], [50, 5], [90, 28], [90, 69]], BET = [[73, 74], [26, 58], [29, 20], [50, 18], [71, 20], [74, 58]];
@@ -110,6 +115,7 @@ function pick(i) {
   picked = i; picks[step] = i;
   const k = spot.id + ':' + step, g = spot.steps[step].o[i].g, l = S.log[k];
   S.log[k] = { g, t: Date.now(), n: (l?.n || 0) + 1 };
+  S.resume = step < spot.steps.length - 1 ? { id: spot.id, step: step + 1, picks: [...picks] } : null;
   event({ kind: 'spot', spot: spot.id, step, theme: spot.theme, theme_name: THEMES[spot.theme], spot_name: spot.title, pos: spot.hero, choice: spot.steps[step].o[i].t, grade: g });
   Feel.play(['bad', 'fine', 'good'][g], .05); Feel.buzz([[30, 60, 30], 18, 10][g]);
   save(); reveal();
@@ -188,9 +194,9 @@ function equityBox(st) {
 const sets = {};
 for (const p in RFI) sets[p] = { core: new Set(P.classes(RFI[p].core)), mix: new Set(P.classes(RFI[p].mix)) };
 const level = (p, k) => sets[p].core.has(k) ? 1 : sets[p].mix.has(k) ? .5 : 0;
-function startPre() { mode = 'pre'; drill = null; drift(); dealPre(); }
+function startPre() { view('pre'); drill = null; drift(); dealPre(); }
 function dealPre() {
-  if (stale) return location.reload();
+  if (stale) return fresh('pre');
   const pos = Object.keys(RFI)[Math.random() * 5 | 0], near = [];
   for (let r = 0; r < 13; r++) for (let c = 0; c < 13; c++) { const v = level(pos, classAt(r, c)); if ([[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => r + a >= 0 && r + a < 13 && c + b >= 0 && c + b < 13 && level(pos, classAt(r + a, c + b)) !== v)) near.push(classAt(r, c)); }
   const k = Math.random() < .7 ? near[Math.random() * near.length | 0] : classAt(Math.random() * 13 | 0, Math.random() * 13 | 0);
@@ -220,11 +226,37 @@ function revealPre() {
   $('next').onclick = () => { dealPre(); };
 }
 
-/* ---------- Шторка: теми, прогрес, запит ---------- */
-function sheet(up) {
-  if (up) topics();
+/* ---------- Головне меню ---------- */
+function view(m) { mode = m; document.body.classList.toggle('home', m === 'home'); }
+function menu() {
+  view('home'); document.body.classList.remove('ans'); drift();
+  const log = stepsOf('').map(k => S.log[k]).filter(Boolean), good = log.filter(x => x.g === 2).length, day = new Date().toDateString();
+  const today = S.events.filter(e => new Date(e.at).toDateString() === day).length, bad = all().filter(weak).length, mine = all().filter(s => s.theme === 'mine').length;
+  const rs = S.resume && all().find(x => x.id === S.resume.id && x.steps[S.resume.step]);
+  const row = (k, n, d) => `<button class="t" data-go="${k}"><b>${n}</b><span>${d}</span></button>`;
+  $('menu').innerHTML = `<div class="hero"><div class="felt"></div><div class="hand">${cardHtml('As')}${cardHtml('Kh')}</div></div>
+    <h1>Покерний тренажер</h1><p class="who">${log.length ? `Сильних рішень ${good} з ${log.length}${today ? `, сьогодні зіграно ${today}` : ''}` : 'Zoom 6-max, 100 bb'}</p>
+    <button class="go" data-go="t">Почати тренування</button>
+    <nav>${rs ? row('resume', 'Продовжити', esc(rs.title)) : ''}${mine ? row('tmine', 'Мої роздачі', mine) : ''}${bad ? row('t!', 'Робота над помилками', bad) : ''}
+    ${row('topics', 'Теми', Object.keys(THEMES).filter(t => stepsOf(t).length).length)}${row('pre', 'Відкриття префлоп', 'без кінця')}${row('ask', 'Замовити роздачу', 'текстом або голосом')}</nav>`;
+  $('menu').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  if (!calm) $('menu').querySelectorAll('.hand .card').forEach((c, i) => c.animate([{ transform: 'translateY(60px) rotate(-20deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: i * 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  Feel.wire($('menu')); Feel.wire($('foot'));
+}
+function go(k) {
+  Feel.play('tap');
+  if (k === 'pre') return startPre();
+  if (k === 'topics' || k === 'ask') return sheet(true, k);
+  if (k === 'resume') { theme = ''; return play(all().find(x => x.id === S.resume.id), S.resume.step, S.resume.picks); }
+  theme = k.slice(1); nextSpot();
+}
+
+/* ---------- Шторка: теми, запит, налаштування ---------- */
+let opener = null;
+function sheet(up, m) {
+  if (up) { opener = document.activeElement; $('sheet').dataset.m = m; $('sheet').scrollTop = 0; topics(); if (m === 'ask') setTimeout(() => $('want').focus(), 350); }
   $('sheet').classList.toggle('up', up); $('sheet').inert = !up; $('veil').hidden = !up;
-  if (!up) $('open').focus({ preventScroll: true });
+  if (!up && opener?.isConnected) opener.focus({ preventScroll: true });
 }
 $('cheat').innerHTML = Sizing.SHEET.map(([a, b]) => `<div><dt>${nb(a)}</dt><dd>${nb(b)}</dd></div>`).join('');
 for (const b of document.querySelectorAll('.set')) {
@@ -240,7 +272,7 @@ function topics() {
     Object.entries(THEMES).filter(([id]) => stepsOf(id).length).map(([id, n]) => { const s = stat(id); return row(id, n, s[2], s[1], s[0] ? `сильних ${s[2]} з ${s[0]}` : count(s[1])); }).join('') +
     row('pre', 'Відкриття префлоп', pr[0], pr[1], pr[1] ? `правильно ${pr[0]} з ${pr[1]}` : 'без кінця') +
     (S.custom.some(s => !s.real) ? `<p class="note">Роздачі на твоє замовлення: ${S.custom.filter(s => !s.real).length}. Вони вже в темах.</p>` : '');
-  Feel.wire($('sheet')); Feel.wire(document.querySelector('header'));
+  Feel.wire($('sheet')); 
   $('topics').querySelectorAll('.t').forEach(b => b.onclick = () => { sheet(false); if (b.dataset.t === 'pre') startPre(); else { theme = b.dataset.t; nextSpot(); } });
 }
 // Розпізнати позиції й тему у вільному тексті, зокрема після голосового вводу
@@ -280,7 +312,7 @@ async function want(e) {
     const w = $('wait'); if (w) { w.className = ''; w.textContent = err?.code === 'rate_limited' ? 'Ліміт запитів вичерпано. Спробуй трохи пізніше.' : err?.code === 'not_granted' ? 'Без дозволу на запити до Claude доступна лише бібліотека.' : 'Роздача не склалася: ' + (err?.message || 'невідома помилка') + '. Натисни «Роздай» ще раз.'; }
   }
 }
-$('want') && ($('ask').onsubmit = want);
+$('ask').onsubmit = want;
 
 /* ---------- Claude ---------- */
 const TOOLS = [{ name: 'equity', description: 'Точна еквіті руки героя проти ранжу. hero "KdQd", board "Qs8h3c" або "", range "JJ+,AQs+,A5s-A4s,AhKh".', inputSchema: { type: 'object', properties: { hero: { type: 'string' }, board: { type: 'string' }, range: { type: 'string' } }, required: ['hero', 'range'] }, execute: ({ hero, board, range }) => { const r = P.equity(hero, board || '', range, 12000); if (!r) throw new Error('порожній ранж або невірні карти'); return { equity: Math.round(r.eq * 1000) / 10, combos: r.combos }; } }];
@@ -346,10 +378,10 @@ function sky() {
 function drift() { shift = (shift + 1) % 5; $('sky').style.transform = `translateX(${-shift * 1.6}%)`; }
 
 /* ---------- Старт ---------- */
-$('open').onclick = () => sheet(true); $('veil').onclick = () => sheet(false);
+$('open').onclick = () => sheet(true, 'more'); $('back').onclick = menu; $('veil').onclick = () => sheet(false);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return sheet(false);
-  if (/INPUT/.test(e.target.tagName) || $('sheet').classList.contains('up')) return;
+  if (mode === 'home' || /INPUT/.test(e.target.tagName) || $('sheet').classList.contains('up')) return;
   const b = $('panel').querySelectorAll('.opt')[e.key - 1]; if (b && !b.disabled) b.click(); else if (e.key === 'ArrowRight') $('next')?.click();
 });
 Feel.wire(document); sky(); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(sky, 200); });
@@ -357,9 +389,11 @@ Feel.wire(document); sky(); let rs; addEventListener('resize', () => { clearTime
 const boot = d => {
   const s = d.spot && all().find(x => x.id === d.spot);
   if (d.want) $('want').value = d.want;
-  if (d.mode === 'pre' && d.drill) { mode = 'pre'; drill = d.drill; draw(true); }
-  else if (s && s.steps[d.step]) { theme = d.theme || ''; spot = s; step = d.step; picked = d.picked ?? -1; picks = d.picks || []; draw(true); }
-  else nextSpot();
+  let k = null; try { k = sessionStorage.getItem('go'); sessionStorage.removeItem('go'); } catch {}
+  if (d.mode === 'pre' && d.drill) { view('pre'); drill = d.drill; draw(true); }
+  else if (d.mode === 'spot' && s && s.steps[d.step]) { view('spot'); theme = d.theme || ''; spot = s; step = d.step; picked = d.picked ?? -1; picks = d.picks || []; draw(true); }
+  else if (k) go(k);
+  else menu();
 };
 const hot = self.claude?.hot;
 hot?.snapshot?.(() => ({ mode, theme, spot: spot?.id, step, picked, picks, drill, want: $('want').value }));
@@ -377,7 +411,7 @@ if (self.claude?.use) {
       if (d.id === 'progress') { for (const k in v.log || {}) if (!S.log[k] || S.log[k].t < v.log[k].t) S.log[k] = v.log[k]; for (const k in v.pre || {}) if (!S.pre[k] || S.pre[k].n < v.pre[k].n) S.pre[k] = v.pre[k]; }
       else if (v.json) try { const s = JSON.parse(v.json); if (P.validate(s).length) continue; const at = S.custom.findIndex(x => x.id === s.id); if (at < 0) S.custom.push(s); else if (S.custom[at] !== spot) S.custom[at] = s; } catch {}
     }
-    cloud = col; save(); if ($('sheet').classList.contains('up')) topics();
+    cloud = col; save(); if (mode === 'home') menu(); if ($('sheet').classList.contains('up')) topics();
   }).catch(() => {});
 } else {
   micSpeech();
@@ -385,7 +419,7 @@ if (self.claude?.use) {
     const sw = navigator.serviceWorker, had = !!sw.controller;
     sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
     // вийшла нова версія: оновитись одразу або після поточної роздачі
-    sw.addEventListener('controllerchange', () => { if (!had) return; stale = true; if (mode === 'spot' && picked < 0 && !step) location.reload(); });
+    sw.addEventListener('controllerchange', () => { if (!had) return; stale = true; if (mode === 'home' && !$('sheet').classList.contains('up')) location.reload(); });
   }
 }
 }

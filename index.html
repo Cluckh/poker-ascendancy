@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Покерний тренажер</title>
-<meta name="claude:search" content="Покерний тренажер для 6-max кеш-гри на 100 bb. Гравець бачить стіл, натискає рішення і одразу отримує розбір, потрібну еквіті та ранж суперника, який можна редагувати. Є бібліотека роздач за темами, підсумок гри по вулицях, підказки по сайзингах, звуки, префлоп-тренування, запит теми голосом або текстом. Чорно-синьо-білий, з тихим зоряним тлом. Poker trainer, GTO Wizard style quiz.">
+<meta name="claude:search" content="Покерний тренажер для 6-max кеш-гри на 100 bb. Гравець бачить стіл, натискає рішення і одразу отримує розбір, потрібну еквіті та ранж суперника, який можна редагувати. Головне меню веде до тренування, помилок, тем і префлопу. Є бібліотека роздач за темами, підсумок гри по вулицях, підказки по сайзингах, звуки, префлоп-тренування, запит теми голосом або текстом. Чорно-синьо-білий, з тихим зоряним тлом. Poker trainer, GTO Wizard style quiz.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,16 +17,17 @@
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
+<div id="home"><section id="menu"></section><div id="foot"><button id="open" class="ghost" aria-haspopup="dialog">Шпаргалка й налаштування</button></div></div>
 <header>
-  <h1 id="title">Покерний тренажер</h1>
-  <button id="open" class="pill" aria-haspopup="dialog">Що тренуємо?</button>
+  <button id="back" class="pill"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Меню</button>
+  <h1 id="title"></h1>
 </header>
 <main>
   <section id="table" aria-label="Стіл"></section>
   <section id="panel" aria-live="polite"></section>
 </main>
 <div id="veil" hidden></div>
-<section id="sheet" role="dialog" aria-modal="true" aria-label="Що тренуємо" inert>
+<section id="sheet" role="dialog" aria-modal="true" aria-label="Меню тренажера" inert>
   <div class="grab"></div>
   <form id="ask">
     <label for="want">Що тренуємо сьогодні?</label>
@@ -37,7 +38,7 @@
   </form>
   <div id="found" aria-live="polite"></div>
   <div id="topics"></div>
-  <details><summary>Шпаргалка сайзингів</summary><dl id="cheat"></dl></details>
+  <details open><summary>Шпаргалка сайзингів</summary><dl id="cheat"></dl></details>
   <div class="sets"><button class="set" role="switch" data-k="sound">Звуки</button><button class="set" role="switch" data-k="haptic">Вібрація</button></div>
   <p class="note">Тренуйся, коли PokerStars закритий. Калькулятори еквіті й поради AI під час гри заборонені правилами рума.</p>
 </section>

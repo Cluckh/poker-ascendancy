@@ -1,6 +1,6 @@
 // Спершу мережа, щоб нові роздачі з'являлись одразу; без інтернету працює збережена копія.
 // Під час кожного випуску збільшуй номер: встановлений додаток тоді сам перезавантажиться.
-const NAME = 'trainer-5';
+const NAME = 'trainer-6';
 const FILES = ['./', 'app.css', 'engine.js', 'spots.js', 'feel.js', 'sizing.js', 'app.js', 'sync.js', 'manifest.webmanifest', 'icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('trainer-') && n !== NAME).map(n => caches.delete(n)))).then(() => clients.claim())));

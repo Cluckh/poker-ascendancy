@@ -164,3 +164,22 @@ main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:10px;
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #stala label{display:block;font-size:15px;margin:14px 0 8px}
+
+/* ---------- Головне меню ---------- */
+#home{display:none}.home>header,.home>main{display:none}
+.home #home{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:520px;margin:auto;padding:0 16px 12px}
+#menu{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;animation:rise .5s var(--ease)}
+#menu h1{font-size:32px;line-height:1.05;text-align:center}#menu .who{text-align:center;margin:8px 0 16px;font-size:15px}
+#menu .go{flex:none;width:100%;min-height:56px;font-size:18px}
+#menu nav{flex:none;margin-top:10px}#menu .t{min-height:52px;padding:10px 24px 10px 0}#menu .t:last-child{border:0}
+#menu .t::after{content:"";position:absolute;right:4px;top:50%;width:8px;height:8px;margin-top:-5px;border:solid var(--sky);border-width:2px 2px 0 0;rotate:45deg}
+#menu .t span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{position:relative;flex:1 1 0;min-height:96px;max-height:300px;overflow:hidden;margin:0 -16px 14px;container-type:size}
+.hero .felt{inset:38% -30% -260%;mask-image:linear-gradient(#000 20px,#0000 min(62cqh,170px));-webkit-mask-image:linear-gradient(#000 20px,#0000 min(62cqh,170px))}
+.hero .hand{left:50%;top:50%}.hero .hand .card{--w:min(20cqw,34cqh,84px)}
+#foot{flex:none;text-align:center;padding-top:6px}#foot .ghost{border:0;color:var(--dim);font-size:15px}
+header{justify-content:flex-start}#back{display:inline-flex;align-items:center;gap:6px;padding:0 16px 0 10px}
+#sheet[data-m=ask] :is(#topics,#stala,details,.sets),#sheet[data-m=topics] :is(#ask,#found,#stala,details,.sets,#topics~.note),#sheet[data-m=more] :is(#ask,#found,#topics){display:none}
+@media(max-height:700px){#menu h1{font-size:27px}#menu .who{margin:4px 0 10px}#menu .t{min-height:46px;padding-block:7px}#menu .go{min-height:50px}.hero{margin-bottom:8px}}
+.hero{mask-image:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);-webkit-mask-image:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}
+#menu{margin-inline:-16px;padding-inline:16px}#menu>:not(.hero){flex:none}@media(max-height:600px){.hero{min-height:64px}}
