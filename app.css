@@ -163,3 +163,4 @@ main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:10px;
   .next{margin-top:6px}.next .go{min-height:46px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stala label{display:block;font-size:15px;margin:14px 0 8px}
