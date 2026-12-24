@@ -288,7 +288,7 @@ function understand(q) {
 function match(q) {
   const u = understand(q), max = (u.hero ? 3 : 0) + (u.vill ? 2 : 0) + (u.th ? 3 : 0);
   if (!max) return [];
-  return all().map(s => [(u.hero && s.hero === u.hero ? 3 : 0) + (u.vill && s.vill === u.vill ? 2 : 0) + (u.th && s.theme === u.th ? 3 : 0), s]).filter(x => x[0] >= max * .7).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]);
+  return all().map(s => [(u.hero && s.hero === u.hero ? 3 : 0) + (u.vill && s.vill === u.vill ? 2 : 0) + (u.th && (s.theme === u.th || (u.th === 'vs3' && s.theme === 'utg3')) ? 3 : 0), s]).filter(x => x[0] >= max * .7).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]);
 }
 let ctl = null;
 async function want(e) {
