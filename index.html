@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Покерний тренажер</title>
+<meta name="claude:search" content="Покерний тренажер для 6-max кеш-гри на 100 bb. Гравець бачить стіл, натискає рішення і одразу отримує розбір, потрібну еквіті та ранж суперника, який можна редагувати. Є бібліотека роздач за темами, префлоп-тренування, запит теми голосом або текстом. Чорно-синьо-білий, з тихим зоряним тлом. Poker trainer, GTO Wizard style quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тренажер">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+  <h1 id="title">Покерний тренажер</h1>
+  <button id="open" class="pill" aria-haspopup="dialog">Що тренуємо?</button>
+</header>
+<main>
+  <section id="table" aria-label="Стіл"></section>
+  <section id="panel" aria-live="polite"></section>
+</main>
+<div id="veil" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-label="Що тренуємо" inert>
+  <div class="grab"></div>
+  <form id="ask">
+    <label for="want">Що тренуємо сьогодні?</label>
+    <div class="row"><input id="want" autocomplete="off" enterkeyhint="go" placeholder="Я на катофі, BB мене 3-бетить">
+    <button type="button" id="mic" class="round" aria-label="Сказати голосом" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+    <button class="go">Роздай</button></div>
+    <p id="hint">Можна надиктувати: мікрофон є на клавіатурі телефона.</p>
+  </form>
+  <div id="found" aria-live="polite"></div>
+  <div id="topics"></div>
+  <p class="note">Тренуйся, коли PokerStars закритий. Калькулятори еквіті й поради AI під час гри заборонені правилами рума.</p>
+</section>
+<script src="engine.js"></script>
+<script src="spots.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
