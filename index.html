@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Покерний тренажер</title>
-<meta name="claude:search" content="Покерний тренажер для 6-max кеш-гри на 100 bb. Гравець бачить стіл, натискає рішення і одразу отримує розбір, потрібну еквіті та ранж суперника, який можна редагувати. Є бібліотека роздач за темами, префлоп-тренування, запит теми голосом або текстом. Чорно-синьо-білий, з тихим зоряним тлом. Poker trainer, GTO Wizard style quiz.">
+<meta name="claude:search" content="Покерний тренажер для 6-max кеш-гри на 100 bb. Гравець бачить стіл, натискає рішення і одразу отримує розбір, потрібну еквіті та ранж суперника, який можна редагувати. Є бібліотека роздач за темами, підсумок гри по вулицях, підказки по сайзингах, звуки, префлоп-тренування, запит теми голосом або текстом. Чорно-синьо-білий, з тихим зоряним тлом. Poker trainer, GTO Wizard style quiz.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,10 +37,14 @@
   </form>
   <div id="found" aria-live="polite"></div>
   <div id="topics"></div>
+  <details><summary>Шпаргалка сайзингів</summary><dl id="cheat"></dl></details>
+  <div class="sets"><button class="set" role="switch" data-k="sound">Звуки</button><button class="set" role="switch" data-k="haptic">Вібрація</button></div>
   <p class="note">Тренуйся, коли PokerStars закритий. Калькулятори еквіті й поради AI під час гри заборонені правилами рума.</p>
 </section>
 <script src="engine.js"></script>
 <script src="spots.js"></script>
+<script src="feel.js"></script>
+<script src="sizing.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

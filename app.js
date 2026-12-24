@@ -11,8 +11,9 @@ const cardHtml = c => `<div class="card ${c[1]}">${c[0] === 'T' ? '10' : c[0]}<i
 const split = s => (s || '').match(/../g) || [];
 
 /* ---------- Збережене ---------- */
-let S = { log: {}, pre: {}, custom: [], events: [] };
+let S = { log: {}, pre: {}, custom: [], events: [], set: {} };
 try { S = { ...S, ...JSON.parse(localStorage.getItem('poker-trainer') || '{}') }; } catch {}
+Object.assign(Feel.opt, S.set);
 let cloud = null, dirty = 0;           // cloud: колекція db, коли сторінка відкрита в Claude
 function save() {
   try { localStorage.setItem('poker-trainer', JSON.stringify(S)); } catch {}
@@ -21,9 +22,11 @@ function save() {
 // Журнал відповідей: один запис на рішення, готовий до вивантаження у зовнішню статистику
 const event = e => { S.events.push({ id: crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2), at: new Date().toISOString(), ...e }); if (S.events.length > 5000) S.events.shift(); };
 const all = () => [...SPOTS, ...S.custom];
+const count = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'рішення' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'рішення' : 'рішень');
 const stepsOf = t => all().filter(s => !t || s.theme === t).flatMap(s => s.steps.map((_, i) => s.id + ':' + i));
 
 /* ---------- Стан гри ---------- */
+let picks = [];                       // вибір на кожній вулиці поточної роздачі
 let mode = 'spot', theme = '', spot, step = 0, picked = -1, drill = null, vsIdx = 0, combos = null, sample = null;
 
 function nextSpot() {
@@ -36,7 +39,7 @@ function nextSpot() {
   };
   play((list.length ? list : all()).map(s => [rank(s), s]).sort((a, b) => a[0] - b[0])[0][1]);
 }
-function play(s, i = 0) { mode = 'spot'; spot = s; step = i; picked = -1; drift(); draw(true); }
+function play(s, i = 0) { mode = 'spot'; spot = s; step = i; picked = -1; picks = []; drift(); draw(true); }
 
 /* ---------- Стіл ---------- */
 const SEAT = [[50, 95], [10, 69], [10, 28], [50, 5], [90, 28], [90, 69]], BET = [[73, 74], [26, 58], [29, 20], [50, 18], [71, 20], [74, 58]];
@@ -51,10 +54,14 @@ function table(o) {                                     // {hero, vill, live, ca
   box.innerHTML = `<div class="felt"></div>${seats}${bets}<div class="board" style="left:50%;top:42%">${split(o.board).map(cardHtml).join('')}</div>` +
     (o.pot ? `<div class="pot" style="left:50%;top:${o.board ? 59 : 42}%">Банк <b>${num(o.pot)}</b></div>` : '') +
     `<div class="hand" style="left:50%;top:78%">${split(o.cards).map(cardHtml).join('')}</div>`;
+  const oldB = !o.fresh && (o.board || '').startsWith(shownBoard) ? shownBoard.length / 2 : 0;
+  if (o.fresh) split(o.cards).forEach((_, i) => Feel.play('card', i * .11));
+  split(o.board).slice(oldB).forEach((_, i) => Feel.play('card', (o.fresh ? .26 : .06) + i * .11));
+  if (bets) Feel.play('chip', o.fresh ? .5 : .4);
   if (calm) { shownBoard = o.board || ''; return; }
   const ease = 'cubic-bezier(.2,.8,.2,1)', w = box.clientWidth, h = box.clientHeight;
   if (o.fresh) box.querySelectorAll('.hand .card').forEach((c, i) => c.animate([{ transform: `translateY(${-h * .4}px) rotate(-25deg) scale(.6)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: i * 110, easing: ease, fill: 'backwards' }));
-  const old = !o.fresh && (o.board || '').startsWith(shownBoard) ? shownBoard.length / 2 : 0;
+  const old = oldB;
   box.querySelectorAll('.board .card').forEach((c, i) => { if (i >= old) c.animate([{ transform: 'rotateY(-95deg) translateY(-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: (o.fresh ? 260 : 60) + (i - old) * 110, easing: ease, fill: 'backwards' }); });
   box.querySelectorAll('.bet').forEach(b => { const s = +b.dataset.s, dx = (SEAT[s][0] - BET[s][0]) * w / 100, dy = (SEAT[s][1] - BET[s][1]) * h / 100; b.animate([{ transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.5)`, opacity: 0 }, { transform: 'translate(-50%,-50%)', opacity: 1 }], { duration: 520, delay: o.fresh ? 320 : 220, easing: ease, fill: 'backwards' }); });
   const pot = box.querySelector('.pot b');
@@ -88,23 +95,26 @@ function draw(fresh) {
   else table({ hero: spot.hero, vill: '', cards: '', board: '', bets: {}, pot: 0, left: 100, fresh });
   const n = spot.steps.length;
   $('panel').innerHTML = `<p class="who">${esc(spot.who)}${n > 1 ? ` · рішення\u00a0${step + 1}\u00a0з\u00a0${n}` : ''}</p><p class="line">${esc(st.line)}</p><p class="q">${esc(st.q)}</p>
-    <div class="opts">${st.o.map((o, i) => `<button class="opt ${o.t.length > 18 ? 'long' : ''}" data-i="${i}">${esc(o.t)}</button>`).join('')}</div><div id="after"></div>`;
+    <div class="opts">${st.o.map((o, i) => `<button class="opt ${o.t.length > 18 ? 'long' : ''}" data-i="${i}">${esc(o.t)}<small>${Sizing.label(spot, st, o)}</small></button>`).join('')}</div>${m ? '<button class="link" id="hintb" aria-expanded="false">Підказка по сайзингу</button><div id="tip" hidden></div>' : ''}<div id="after"></div>`;
+  if (m) $('hintb').onclick = () => { const t = $('tip'); t.hidden = !t.hidden; $('hintb').setAttribute('aria-expanded', !t.hidden); t.innerHTML = Sizing.tip(spot, st).map(x => `<p>${esc(x)}</p>`).join(''); Feel.play('tap'); };
+  Feel.wire($('panel'));
   $('panel').querySelectorAll('.opt').forEach(b => b.onclick = () => pick(+b.dataset.i));
   if (!calm && !fresh) $('panel').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
   if (picked >= 0) reveal(false);
 }
 function pick(i) {
   if (picked >= 0) return;
-  picked = i;
+  picked = i; picks[step] = i;
   const k = spot.id + ':' + step, g = spot.steps[step].o[i].g, l = S.log[k];
   S.log[k] = { g, t: Date.now(), n: (l?.n || 0) + 1 };
   event({ kind: 'spot', spot: spot.id, step, theme: spot.theme, theme_name: THEMES[spot.theme], spot_name: spot.title, pos: spot.hero, choice: spot.steps[step].o[i].t, grade: g });
+  Feel.play(['bad', 'fine', 'good'][g], .05); Feel.buzz([[30, 60, 30], 18, 10][g]);
   save(); reveal(true);
 }
 function reveal(scroll) {
   const st = spot.steps[step], o = st.o[picked], box = $('panel').querySelector('.opts'), last = step === spot.steps.length - 1;
   box.classList.add('done');
-  box.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; b.classList.add('g' + st.o[i].g); if (i === picked) { b.classList.add('me'); b.insertAdjacentHTML('beforeend', '<small>твій вибір</small>'); } });
+  box.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; b.classList.add('g' + st.o[i].g); if (i === picked) { b.classList.add('me'); b.querySelector('small').textContent = 'твій вибір'; } });
   const best = st.o.filter(x => x.g === 2).map(x => x.t).join(' або ');
   $('after').className = 'after';
   $('after').innerHTML = `<p class="verdict g${o.g}">${['Помилка. Краще ' + esc(best.toLowerCase()), 'Можна, але краще ' + esc(best.toLowerCase()), 'Сильне рішення'][o.g]}</p>
@@ -112,13 +122,30 @@ function reveal(scroll) {
     <dl><div><dt>Теорія</dt><dd>${esc(st.th)}</dd></div><div><dt>${spot.nocards ? 'На практиці' : 'Поправка на пул'}</dt><dd>${esc(st.pool)}</dd></div></dl>
     <p class="trust">${spot.nocards ? '' : TRUST[st.trust] || TRUST.est}${spot.ai ? ' Роздачу щойно склав Claude: карти й банк перевірено, поради ніхто не вичитував.' : ''}</p>
     ${st.vs?.length ? '<div class="eq" id="eq"></div>' : ''}
+    ${last && spot.steps.length > 1 ? review() : ''}
     <div class="chat">${sample ? `<form id="chat"><label for="ques">Запитати про цю роздачу</label><div class="row"><input id="ques" autocomplete="off" placeholder="А якби він був фішем?"><button class="ghost">Запитати</button></div></form><p class="reply" id="reply" hidden></p>` : `<button class="ghost" id="copy">Скопіювати роздачу для Claude</button>`}</div>
     <div class="next"><button class="go" id="next">${last ? 'Наступна роздача' : 'Грати далі'}</button></div>`;
   if (st.vs?.length) { vsIdx = 0; loadRange(st); equityBox(st); }
-  $('next').onclick = () => { if (last) nextSpot(); else { step++; picked = -1; draw(false); } scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
+  $('next').onclick = () => { if (last) nextSpot(); else { step++; picked = -1; draw(false); } Feel.buzz(8); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
   if (sample) $('chat').onsubmit = askAbout; else $('copy').onclick = e => copy(describe() + '\nМоє питання: ', e.target);
+  if ($('whole')) $('whole').onclick = wholeHand;
+  Feel.wire($('panel'));
   if (scroll) setTimeout(() => $('after').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }), 60);
   if (scroll && innerWidth < 900) setTimeout(() => scrollTo({ top: box.getBoundingClientRect().top + scrollY - 16, behavior: calm ? 'auto' : 'smooth' }), 90);
+}
+/* ---------- Твоя гра по всіх вулицях ---------- */
+const street = st => ({ 0: 'Префлоп', 6: 'Флоп', 8: 'Тьорн', 10: 'Рівер' })[(st.b || '').length];
+function review() {
+  const seen = spot.steps.map((st, i) => [st, st.o[picks[i]]]).filter(x => x[1]), bad = seen.filter(x => x[1].g < 2).sort((a, b) => a[1].g - b[1].g), clean = seen.length - bad.length;
+  return `<section class="hand-review"><h2>Твоя гра в цій роздачі</h2><ol>${seen.map(([st, o]) => `<li class="g${o.g}"><b>${street(st)}: ${esc(o.t.toLowerCase())}</b><span>${o.g === 2 ? 'сильно' : 'краще ' + esc(st.o.find(x => x.g === 2).t.toLowerCase())}</span><p>${esc(o.c)}</p></li>`).join('')}</ol>
+    <p>${bad.length ? `Сильних рішень ${clean} з ${seen.length}. Почни з вулиці «${street(bad[0][0]).toLowerCase()}»: ${bad[0][1].g ? 'там був кращий варіант' : 'там перша помилка'}.` : 'Усі вулиці зіграно сильно.'}</p>
+    ${sample ? '<button class="ghost" id="whole">Детальний розбір від Claude</button><p class="reply" id="wholeText" aria-live="polite" hidden></p>' : ''}</section>`;
+}
+async function wholeHand() {
+  const out = $('wholeText'), b = $('whole'); b.hidden = true; out.hidden = false; out.textContent = 'Дивлюсь усю роздачу…';
+  const hist = spot.steps.map((st, i) => { const m = P.math(spot, st); return `${street(st)} ${st.b || ''}: ${st.line} Банк ${m.pot}, до колу ${m.call}. Учень: ${st.o[picks[i]]?.t || 'пропустив'}. За тренажером найкраще: ${st.o.filter(o => o.g === 2).map(o => o.t).join(' або ')}. Ранжі: ${JSON.stringify(st.vs || [])}`; }).join('\n');
+  try { out.textContent = (await sample(`${COACH}\nРозбери гру учня по кожній вулиці цієї роздачі: що добре, що ні, який сайз кращий і чому, що планувати наперед. До 200 слів, звичайним текстом без розмітки, кожна вулиця з нового рядка. Роздача на кожній вулиці йшла найкращою дією, навіть якщо учень вибрав інше. Закінчи одним правилом, яке варто запам'ятати.\n\n${spot.title}. Учень ${spot.hero} з ${spot.cards}, суперник ${spot.vill}: ${spot.who}.\n${hist}`, { tools: TOOLS, modelTier: 'complex', onText: ({ text }) => { out.textContent = text; } })).text; }
+  catch (e) { out.textContent = e?.code === 'rate_limited' ? 'Ліміт запитів вичерпано, спробуй пізніше.' : 'Не вдалося отримати розбір. Спробуй ще раз.'; b.hidden = false; }
 }
 function equityBox(st) {
   const m = P.math(spot, st);
@@ -155,7 +182,8 @@ function drawPre(fresh) {
   table({ hero: d.pos, vill: '', live: P.POS.slice(i + 1), cards: d.cards, board: '', bets: { SB: .5, BB: 1 }, pot: 1.5, left: 100 - (d.pos === 'SB' ? .5 : 0), fresh });
   const r = S.pre[d.pos] || { ok: 0, n: 0 };
   $('panel').innerHTML = `<p class="who">${d.pos}${r.n ? ` · правильно ${r.ok} з ${r.n}` : ''}</p><p class="line">Усі скинули до тебе.</p><p class="q">Відкриваєш ${d.k}?</p><div class="opts"><button class="opt">Фолд</button><button class="opt">Рейз ${num(size)}</button></div><div id="after"></div>`;
-  $('panel').querySelectorAll('.opt').forEach((b, i) => b.onclick = () => { if (d.did === null) { d.did = i; const v = level(d.pos, d.k), ok = v === .5 || v === i; S.pre[d.pos] = { ok: r.ok + ok, n: r.n + 1 }; event({ kind: 'preflop', pos: d.pos, hand: d.k, choice: i ? 'raise' : 'fold', grade: ok ? 2 : 0 }); save(); revealPre(); } });
+  $('panel').querySelectorAll('.opt').forEach((b, i) => b.onclick = () => { if (d.did === null) { d.did = i; const v = level(d.pos, d.k), ok = v === .5 || v === i; S.pre[d.pos] = { ok: r.ok + ok, n: r.n + 1 }; event({ kind: 'preflop', pos: d.pos, hand: d.k, choice: i ? 'raise' : 'fold', grade: ok ? 2 : 0 }); Feel.play(ok ? 'good' : 'bad', .05); Feel.buzz(ok ? 10 : [30, 60, 30]); save(); revealPre(); } });
+  Feel.wire($('panel'));
   if (d.did !== null) revealPre();
 }
 function revealPre() {
@@ -167,6 +195,7 @@ function revealPre() {
     <p class="say">З ${d.pos} відкриваємо приблизно ${Math.round(tot)}% рук і ще близько ${Math.round(mix)}% на межі, залежно від гравців позаду.</p>
     <div class="eq">${gridHtml(k => level(d.pos, k), d.k)}<p class="note">Яскраві відкриваємо, темніші на межі. Чарт орієнтовний, зведений вручну, а не вивід солвера.</p></div>
     <div class="next"><button class="go" id="next">Ще рука</button></div>`;
+  Feel.wire($('panel'));
   $('next').onclick = () => { dealPre(); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
 }
 
@@ -176,14 +205,21 @@ function sheet(up) {
   $('sheet').classList.toggle('up', up); $('sheet').inert = !up; $('veil').hidden = !up;
   if (!up) $('open').focus({ preventScroll: true });
 }
+$('cheat').innerHTML = Sizing.SHEET.map(([a, b]) => `<div><dt>${nb(a)}</dt><dd>${nb(b)}</dd></div>`).join('');
+for (const b of document.querySelectorAll('.set')) {
+  const k = b.dataset.k, show = () => b.setAttribute('aria-checked', Feel.opt[k]);
+  show();
+  b.onclick = () => { S.set[k] = Feel.opt[k] = !Feel.opt[k]; show(); save(); Feel.wire(document); if (Feel.opt[k]) k === 'sound' ? setTimeout(() => Feel.play('chip'), 60) : Feel.buzz(15); };
+}
 function topics() {
   const row = (id, name, done, total, right) => `<button class="t" data-t="${id}"><b>${name}</b><span>${right}</span><span class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></span></button>`;
   const stat = t => { const k = stepsOf(t), l = k.map(x => S.log[x]).filter(Boolean); return [l.length, k.length, l.filter(x => x.g === 2).length]; };
   const a = stat(''), pr = Object.values(S.pre).reduce((s, x) => [s[0] + x.ok, s[1] + x.n], [0, 0]);
-  $('topics').innerHTML = row('', 'Усе підряд', a[2], a[1], a[0] ? `сильних ${a[2]} з ${a[0]}` : `${a[1]} рішень`) +
-    Object.entries(THEMES).map(([id, n]) => { const s = stat(id); return row(id, n, s[2], s[1], s[0] ? `сильних ${s[2]} з ${s[0]}` : `${s[1]} рішень`); }).join('') +
+  $('topics').innerHTML = row('', 'Усе підряд', a[2], a[1], a[0] ? `сильних ${a[2]} з ${a[0]}` : count(a[1])) +
+    Object.entries(THEMES).map(([id, n]) => { const s = stat(id); return row(id, n, s[2], s[1], s[0] ? `сильних ${s[2]} з ${s[0]}` : count(s[1])); }).join('') +
     row('pre', 'Відкриття префлоп', pr[0], pr[1], pr[1] ? `правильно ${pr[0]} з ${pr[1]}` : 'без кінця') +
     (S.custom.length ? `<p class="note">Роздачі на твоє замовлення: ${S.custom.length}. Вони вже в темах.</p>` : '');
+  Feel.wire($('sheet')); Feel.wire(document.querySelector('header'));
   $('topics').querySelectorAll('.t').forEach(b => b.onclick = () => { sheet(false); if (b.dataset.t === 'pre') startPre(); else { theme = b.dataset.t; nextSpot(); } });
 }
 // Розпізнати позиції й тему у вільному тексті, зокрема після голосового вводу
@@ -208,7 +244,7 @@ async function want(e) {
   $('want').blur();
   if (understand(q).th === 'pre') { sheet(false); return startPre(); }
   const m = match(q), f = $('found');
-  f.innerHTML = (m.length ? `<p>Уже є в бібліотеці:</p>` + m.map((s, i) => `<button class="t" data-i="${i}"><b>${esc(s.title)}</b><span>${s.steps.length > 1 ? 'рішень: ' + s.steps.length : 'одне рішення'}</span></button>`).join('') : '<p>Точно такого в бібліотеці ще немає.</p>') +
+  f.innerHTML = (m.length ? `<p>Уже є в бібліотеці:</p>` + m.map((s, i) => `<button class="t" data-i="${i}"><b>${esc(s.title)}</b><span>${count(s.steps.length)}</span></button>`).join('') : '<p>Точно такого в бібліотеці ще немає.</p>') +
     (sample ? '<p class="wait" id="wait">Claude складає нову роздачу. Це може тривати хвилину-дві.</p>' : '<button class="ghost" id="copyq">Скопіювати запит для Claude</button><p class="note">Встав його в чат проєкту: Claude додасть роздачу в бібліотеку.</p>');
   f.querySelectorAll('.t').forEach(b => b.onclick = () => { ctl?.abort(); sheet(false); play(m[+b.dataset.i]); });
   if (!sample) { $('copyq').onclick = e => copy('Додай у покерний тренажер роздачу: ' + q, e.target); return; }
@@ -295,17 +331,17 @@ addEventListener('keydown', e => {
   if (/INPUT/.test(e.target.tagName) || $('sheet').classList.contains('up')) return;
   const b = $('panel').querySelectorAll('.opt')[e.key - 1]; if (b && !b.disabled) b.click(); else if (e.key === 'ArrowRight') $('next')?.click();
 });
-sky(); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(sky, 200); });
+Feel.wire(document); sky(); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(sky, 200); });
 { let y0 = null; const sh = $('sheet'); sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true }); sh.addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 90) sheet(false); }); }
 const boot = d => {
   const s = d.spot && all().find(x => x.id === d.spot);
   if (d.want) $('want').value = d.want;
   if (d.mode === 'pre' && d.drill) { mode = 'pre'; drill = d.drill; draw(true); }
-  else if (s && s.steps[d.step]) { theme = d.theme || ''; spot = s; step = d.step; picked = d.picked ?? -1; draw(true); }
+  else if (s && s.steps[d.step]) { theme = d.theme || ''; spot = s; step = d.step; picked = d.picked ?? -1; picks = d.picks || []; draw(true); }
   else nextSpot();
 };
 const hot = self.claude?.hot;
-hot?.snapshot?.(() => ({ mode, theme, spot: spot?.id, step, picked, drill, want: $('want').value }));
+hot?.snapshot?.(() => ({ mode, theme, spot: spot?.id, step, picked, picks, drill, want: $('want').value }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
 
 if (self.claude?.use) {
